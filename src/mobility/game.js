@@ -2079,6 +2079,13 @@
     state.lastCountedValue = value;
   }
 
+  function isHangulCompositionPrefix(value, target) {
+    if (!value || target.startsWith(value)) return false;
+    // iOS 한글 키보드는 조합 중인 글자를 `ㄱ`, `가`처럼 먼저 input 값에
+    // 반영한다. NFKD로 풀면 그 중간 자모도 목표 음절의 앞부분인지 판별할 수 있다.
+    return target.normalize("NFKD").startsWith(value.normalize("NFKD"));
+  }
+
   function processCommittedInput(value) {
     if (state.isMoving) return;
     if (!state.targetStation) return;
@@ -2091,21 +2098,25 @@
       state.firstKeyAt = Date.now();
     }
 
-    // 한글 IME의 조합 중간 자모가 아니라 확정된 글자만 집계한다.
-    scoreCommittedInput(value, target);
+    const exactPrefix = target.startsWith(value);
+    const composingPrefix = isHangulCompositionPrefix(value, target);
 
-    const valueChars = Array.from(value);
-    const targetChars = Array.from(target);
-    const hasError = valueChars.some((char, index) => char !== targetChars[index]);
+    // Safari가 composition 이벤트보다 먼저 내보내는 중간 한글 조합값은
+    // 오답으로 집계하거나 빨간 경고를 띄우지 않는다.
+    if (!composingPrefix) scoreCommittedInput(value, target);
+
+    const hasError = !exactPrefix && !composingPrefix;
     const inputWrapper = $("#inputWrapper");
     inputWrapper.classList.toggle("has-error", hasError);
     inputWrapper.classList.toggle("has-input", value.length > 0 && !hasError);
     $("#inputStatus").textContent = hasError
       ? "오타를 고쳐주세요"
+      : composingPrefix
+        ? "한글 조합 중"
       : value.length > 0
         ? "정확해요"
         : "한글로 입력";
-    renderTypingFeedback(value, target);
+    renderTypingFeedback(composingPrefix ? "" : value, target);
 
     // 정답 완전 일치 시 이동
     if (value === target) {

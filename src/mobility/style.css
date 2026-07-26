@@ -1308,23 +1308,23 @@ body {
    */
   body.typing-focus #app,
   body.keyboard-open #app {
-    grid-template-rows: 44px minmax(96px, 1fr) 0 0;
+    grid-template-rows: 44px minmax(96px, 1fr) 78px 96px;
   }
 
   body.typing-focus .hud,
-  body.keyboard-open .hud { display: none !important; }
+  body.keyboard-open .hud { display: grid !important; }
 
   body.typing-focus .input-bar,
   body.keyboard-open .input-bar {
-    position: fixed;
-    right: 0;
-    bottom: max(var(--keyboard-inset, 0px), env(safe-area-inset-bottom, 0px));
-    left: 0;
-    min-height: 78px;
-    height: auto;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    min-height: 0;
+    height: 100%;
     padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-    z-index: 30;
-    box-shadow: 0 -10px 24px rgba(0, 51, 27, 0.18);
+    z-index: 10;
+    box-shadow: none;
   }
 }
 

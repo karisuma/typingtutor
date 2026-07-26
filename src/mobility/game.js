@@ -833,6 +833,9 @@
     staleCompositionChar: "",
     staleCompositionUntil: 0,
     suppressBlurProcessing: false,
+    // 모바일에서는 사용자가 입력창을 한 번 누른 뒤 여정이 끝날 때까지 포커스를 유지한다.
+    // 지도 조작은 명시적인 키보드 닫기 동작으로 취급한다.
+    typingSessionActive: false,
   };
 
   // ---------------------- Helpers ----------------------
@@ -1765,6 +1768,8 @@
     state.currentStation = route[0];
     state.targetStation = route[0];
     state.isMoving = false;
+    state.typingSessionActive = false;
+    document.body.classList.remove("typing-focus");
     resetRunStats();
 
     setHud(state.currentStation);
@@ -1805,6 +1810,8 @@
     $("#completeCount").textContent = state.journey.length;
     $("#completeAccuracy").textContent = accuracy + "%";
     $("#completeSummary").textContent = `${stationLabel(state.journey[0])}에서 ${stationLabel(state.journey[state.journey.length - 1])}까지 완주했습니다.`;
+    state.typingSessionActive = false;
+    document.body.classList.remove("typing-focus");
     $("#input").disabled = true;
     $("#targetName").textContent = "여정 완료";
     setHudStation("#nextStation", "종착");
@@ -2130,9 +2137,7 @@
       state.pendingInputTimer = null;
       if (!state.awaitingStart || input.value !== expectedLabel) return;
 
-      // blur가 현재 한글 조합을 먼저 확정한다. 조합이 끝나기 전에 입력값을
-      // 지우면 마지막 음절이 다음 목표 입력창으로 넘어갈 수 있다.
-      input.blur();
+      // 한글 조합이 완성될 시간을 짧게 보장하되, 모바일 키보드를 닫는 blur는 하지 않는다.
       clearTimeout(state.startHandoffTimer);
       state.startHandoffTimer = setTimeout(() => {
         state.startHandoffTimer = null;
@@ -2141,6 +2146,49 @@
         processCommittedInput(input.value);
       }, 120);
     }, 180);
+  }
+
+  function beginTypingSession() {
+    state.typingSessionActive = true;
+    document.body.classList.add("typing-focus");
+  }
+
+  function endTypingSession() {
+    state.typingSessionActive = false;
+    document.body.classList.remove("typing-focus");
+  }
+
+  function preserveTypingFocus(input = $("#input")) {
+    if (state.typingSessionActive && !input.disabled && document.activeElement !== input) {
+      input.focus({ preventScroll: true });
+    }
+  }
+
+  function dismissTypingForMapInteraction() {
+    const input = $("#input");
+    if (input.disabled || document.activeElement !== input) return;
+    // 지도 탭·드래그는 사용자가 키보드를 잠시 닫고 지도를 살피겠다는 뜻이다.
+    endTypingSession();
+    cancelPendingInputProcessing();
+    state.suppressBlurProcessing = true;
+    input.blur();
+    requestAnimationFrame(() => {
+      state.suppressBlurProcessing = false;
+    });
+  }
+
+  let visualViewportFrame = null;
+  function syncVisualViewport() {
+    const viewport = window.visualViewport;
+    const visualHeight = Math.round(viewport?.height || window.innerHeight);
+    document.documentElement.style.setProperty("--app-visual-height", `${visualHeight}px`);
+    const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
+    document.body.classList.toggle("keyboard-open", keyboardOpen);
+    if (visualViewportFrame) cancelAnimationFrame(visualViewportFrame);
+    visualViewportFrame = requestAnimationFrame(() => {
+      visualViewportFrame = null;
+      map.invalidateSize({ pan: false });
+    });
   }
 
   function handleInput(e) {
@@ -2212,10 +2260,6 @@
       clearTimeout(state.startHandoffTimer);
       state.startHandoffTimer = null;
       cancelPendingInputProcessing();
-      state.suppressBlurProcessing = true;
-      input.blur();
-      input.disabled = true;
-      cancelPendingInputProcessing();
       state.awaitingStart = false;
       updateJourneyProgress();
       setHud(state.currentStation);
@@ -2229,9 +2273,7 @@
       state.startHandoffTimer = setTimeout(() => {
         state.startHandoffTimer = null;
         if (next) setTarget(next);
-        input.disabled = false;
-        state.suppressBlurProcessing = false;
-        input.focus();
+        preserveTypingFocus(input);
       }, 80);
       return;
     }
@@ -2244,9 +2286,9 @@
       advanceJourney();
       return;
     }
-    // 입력 잠금 (선택적 — UX를 위해 짧게 유지)
+    // 입력창을 비활성화하지 않는다. 모바일 가상 키보드는 disabled/blur에서 닫히므로,
+    // 이동 중 입력은 state.isMoving으로 무시하고 포커스는 다음 목적지까지 유지한다.
     $("#input").value = "";
-    $("#input").disabled = true;
     renderTypingFeedback(stationLabel(destName), stationLabel(destName));
     $("#inputStatus").textContent = travelMode().moving;
     $("#inputWrapper").className = "input-wrapper is-moving";
@@ -2265,8 +2307,7 @@
       if (activeMode === "flight") window.FlightGlobe?.moveTo(destName);
       state.movedCount++;
       updateStats();
-      $("#input").disabled = false;
-      $("#input").focus();
+      preserveTypingFocus();
       advanceJourney();
     }, railPoints);
   }
@@ -2282,8 +2323,12 @@
     input.addEventListener("input", handleInput);
     document.addEventListener("keydown", (event) => {
       if (!shouldRestoreTypingFocus(event, input)) return;
-      if (document.activeElement !== input) input.focus({ preventScroll: true });
+      if (document.activeElement !== input) {
+        beginTypingSession();
+        input.focus({ preventScroll: true });
+      }
     }, true);
+    input.addEventListener("pointerdown", beginTypingSession);
     input.addEventListener("compositionstart", () => {
       state.isComposing = true;
       cancelPendingInputProcessing();
@@ -2293,8 +2338,15 @@
       scheduleInputProcessing(input);
     });
     input.addEventListener("blur", () => {
-      if (!state.isComposing && !state.suppressBlurProcessing) scheduleInputProcessing(input, 0);
+      if (state.suppressBlurProcessing) return;
+      endTypingSession();
+      if (!state.isComposing) scheduleInputProcessing(input, 0);
     });
+    map.getContainer().addEventListener("pointerdown", dismissTypingForMapInteraction);
+    $("#flightGlobe")?.addEventListener("pointerdown", dismissTypingForMapInteraction);
+    window.visualViewport?.addEventListener("resize", syncVisualViewport);
+    window.visualViewport?.addEventListener("scroll", syncVisualViewport);
+    syncVisualViewport();
     input.disabled = true;
     $("#targetName").textContent = "여정을 설정하세요";
     setHudStation("#nextStation", "여정 설정");

@@ -17,7 +17,14 @@ body {
 #app {
   display: grid;
   grid-template-rows: 72px 1fr 76px 118px;
-  height: var(--app-visual-height, 100dvh);
+  /*
+   * iOS Safari의 visualViewport 높이는 키보드가 뜰 때 매우 작게 바뀐다.
+   * 이 값을 앱 전체 높이에 그대로 쓰면 지도 행까지 함께 접혀 입력창 아래가
+   * 빈 화면으로 남는다. 앱의 여정 캔버스는 안정적인 small viewport 기준으로
+   * 유지하고, Safari가 포커스 입력창을 키보드 위로 올리도록 맡긴다.
+   */
+  height: 100svh;
+  min-height: 100svh;
   width: 100vw;
 }
 
@@ -1218,7 +1225,7 @@ body {
 @media (max-width: 720px) {
   body.typing-focus #app,
   body.keyboard-open #app {
-    grid-template-rows: 48px minmax(118px, 1fr) 58px 82px;
+    grid-template-rows: 44px minmax(154px, 1fr) 54px 78px;
   }
 
   body.typing-focus .topbar,

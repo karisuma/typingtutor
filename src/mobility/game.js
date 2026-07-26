@@ -2140,6 +2140,10 @@
     }, delay);
   }
 
+  function usesPersistentVirtualKeyboard() {
+    return window.matchMedia?.("(any-pointer: coarse)").matches === true;
+  }
+
   function finishStartingComposition(input) {
     cancelPendingInputProcessing();
     const expectedTarget = state.targetStation;
@@ -2148,7 +2152,17 @@
       state.pendingInputTimer = null;
       if (!state.awaitingStart || input.value !== expectedLabel) return;
 
-      // 한글 조합이 완성될 시간을 짧게 보장하되, 모바일 키보드를 닫는 blur는 하지 않는다.
+      // 데스크톱 IME는 화면의 값과 별도로 마지막 조합 음절을 보관할 수 있다.
+      // blur로 운영체제 조합을 실제 확정해야 다음 키에서 이전 음절이 되살아나지 않는다.
+      // 가상 키보드를 계속 유지해야 하는 터치 기기에서만 포커스를 그대로 둔다.
+      if (!usesPersistentVirtualKeyboard() && document.activeElement === input) {
+        state.suppressBlurProcessing = true;
+        input.blur();
+        requestAnimationFrame(() => {
+          state.suppressBlurProcessing = false;
+        });
+      }
+
       clearTimeout(state.startHandoffTimer);
       state.startHandoffTimer = setTimeout(() => {
         state.startHandoffTimer = null;
@@ -2211,6 +2225,12 @@
   }
 
   function consumeUnexpectedStalePrefix(input, value) {
+    if (!usesPersistentVirtualKeyboard()) {
+      state.staleCompositionChar = "";
+      state.staleCompositionUntil = 0;
+      return value;
+    }
+
     const staleChar = state.staleCompositionChar;
     if (!staleChar) return value;
 
@@ -2225,9 +2245,9 @@
     const hasStalePrefix = valueChars[0] === staleChar;
     const staleMatchesTarget = target.startsWith(staleChar);
 
-    // 이전 한글 조합의 마지막 음절이 새 목표의 첫 글자가 아닌데 앞에 다시
-    // 붙는 데스크톱 IME 경로를 정리한다. 다음 목표가 같은 글자로 시작하면
-    // 정상 입력일 수 있으므로 그대로 둔다.
+    // 포커스를 유지하는 모바일에서는 이전 조합 음절이 새 목표 앞에 늦게
+    // 붙을 수 있다. 다음 목표가 같은 글자로 시작하면 정상 입력일 수 있으므로
+    // 그대로 둔다.
     if (!hasStalePrefix || staleMatchesTarget) {
       if (valueChars.length > 0) {
         state.staleCompositionChar = "";
@@ -2312,6 +2332,17 @@
       const next = state.journey[1];
       $("#typingInstruction").textContent = typingInstruction();
       $("#inputStatus").textContent = travelMode().countdown;
+
+      // 데스크톱은 finishStartingComposition에서 IME를 실제 확정했으므로
+      // 즉시 다음 목표로 전환한다. 모바일에만 키보드 유지용 유예를 적용한다.
+      if (!usesPersistentVirtualKeyboard()) {
+        state.staleCompositionChar = "";
+        state.staleCompositionUntil = 0;
+        if (next) setTarget(next);
+        preserveTypingFocus(input);
+        return;
+      }
+
       state.staleCompositionChar = Array.from(stationLabel(destName)).at(-1) || "";
       state.staleCompositionUntil = performance.now() + 400;
       state.startHandoffTimer = setTimeout(() => {

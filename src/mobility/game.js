@@ -2210,22 +2210,47 @@
     });
   }
 
+  function consumeUnexpectedStalePrefix(input, value) {
+    const staleChar = state.staleCompositionChar;
+    if (!staleChar) return value;
+
+    if (performance.now() >= state.staleCompositionUntil) {
+      state.staleCompositionChar = "";
+      state.staleCompositionUntil = 0;
+      return value;
+    }
+
+    const target = state.targetStation ? stationLabel(state.targetStation) : "";
+    const valueChars = Array.from(value);
+    const hasStalePrefix = valueChars[0] === staleChar;
+    const staleMatchesTarget = target.startsWith(staleChar);
+
+    // 이전 한글 조합의 마지막 음절이 새 목표의 첫 글자가 아닌데 앞에 다시
+    // 붙는 데스크톱 IME 경로를 정리한다. 다음 목표가 같은 글자로 시작하면
+    // 정상 입력일 수 있으므로 그대로 둔다.
+    if (!hasStalePrefix || staleMatchesTarget) {
+      if (valueChars.length > 0) {
+        state.staleCompositionChar = "";
+        state.staleCompositionUntil = 0;
+      }
+      return value;
+    }
+
+    const cleanedValue = valueChars.slice(1).join("");
+    input.value = cleanedValue;
+    state.staleCompositionChar = "";
+    state.staleCompositionUntil = 0;
+    return cleanedValue;
+  }
+
   function handleInput(e) {
     if (state.isMoving || !state.targetStation) return;
 
-    const value = e.target.value;
-    const isStaleStartCharacter =
-      performance.now() < state.staleCompositionUntil &&
-      !e.isComposing &&
-      e.inputType === "insertCompositionText" &&
-      e.data === state.staleCompositionChar &&
-      value === state.staleCompositionChar;
-    if (isStaleStartCharacter) {
-      e.target.value = "";
-      state.staleCompositionChar = "";
-      state.staleCompositionUntil = 0;
-      cancelPendingInputProcessing();
-      return;
+    let value = e.target.value;
+    // 조합 중 DOM 값을 바꾸면 일부 IME가 다음 음절을 잃는다. 조합이 끝난
+    // input 이벤트와 compositionend에서만 이전 글자 접두어를 제거한다.
+    if (!e.isComposing && !state.isComposing) {
+      value = consumeUnexpectedStalePrefix(e.target, value);
     }
     if (state.firstKeyAt === null && value.length > 0) {
       state.firstKeyAt = Date.now();
@@ -2355,6 +2380,7 @@
     });
     input.addEventListener("compositionend", () => {
       state.isComposing = false;
+      consumeUnexpectedStalePrefix(input, input.value);
       scheduleInputProcessing(input);
     });
     input.addEventListener("blur", () => {

@@ -1225,7 +1225,14 @@ body {
 @media (max-width: 720px) {
   body.typing-focus #app,
   body.keyboard-open #app {
-    grid-template-rows: 44px minmax(154px, 1fr) 54px 78px;
+    /*
+     * iPhone Safari는 키보드를 띄워도 레이아웃 뷰포트(100svh)를 그대로 두는
+     * 경우가 있다. visualViewport 높이로 앱 자체를 줄여야 지도·안내판·
+     * 입력창이 키보드 위 한 화면에 차례대로 들어간다.
+     */
+    height: min(100svh, var(--visible-viewport-height, 100svh));
+    min-height: min(100svh, var(--visible-viewport-height, 100svh));
+    grid-template-rows: 44px minmax(96px, 1fr) 78px 96px;
   }
 
   body.typing-focus .topbar,
@@ -1250,6 +1257,7 @@ body {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     min-height: 0;
     padding: 3px 8px 4px;
+    overflow: hidden;
   }
 
   body.typing-focus .step-previous,
@@ -1295,22 +1303,26 @@ body {
   body.keyboard-open .jeju-study-card { display: none; }
 
   /*
-   * iOS Safari는 키보드를 화면 위에 겹쳐 표시한다. 정적 그리드의 마지막 행에
-   * 입력바를 두면 하단 절반이 키보드에 가려지므로, 실제 키보드가 열린 동안에는
-   * 입력바를 visualViewport가 알려 준 키보드 상단으로 고정한다.
+   * 실제 키보드가 열린 높이는 브라우저마다 다르게 보고된다. 입력 중에는
+   * 역 안내판을 접고 입력창만 키보드 상단에 고정해 세 영역이 겹치지 않게 한다.
    */
+  body.typing-focus #app,
   body.keyboard-open #app {
-    grid-template-rows: 44px minmax(154px, 1fr) 0 0;
+    grid-template-rows: 44px minmax(96px, 1fr) 0 0;
   }
 
+  body.typing-focus .hud,
   body.keyboard-open .hud { display: none !important; }
 
+  body.typing-focus .input-bar,
   body.keyboard-open .input-bar {
     position: fixed;
     right: 0;
-    bottom: var(--keyboard-inset, 0px);
+    bottom: max(var(--keyboard-inset, 0px), env(safe-area-inset-bottom, 0px));
     left: 0;
     min-height: 78px;
+    height: auto;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
     z-index: 30;
     box-shadow: 0 -10px 24px rgba(0, 51, 27, 0.18);
   }

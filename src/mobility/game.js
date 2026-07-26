@@ -2191,10 +2191,15 @@
   let visualViewportFrame = null;
   function syncVisualViewport() {
     const viewport = window.visualViewport;
+    const visibleViewportHeight = viewport
+      ? Math.round(viewport.height)
+      : window.innerHeight;
     const keyboardInset = viewport
       ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop))
       : 0;
-    // 앱 전체는 축소하지 않고, iOS Safari 키보드가 덮는 높이만 입력바 위치에 쓴다.
+    // iPhone Safari에서는 키보드가 layout viewport를 줄이지 않고 화면 위에
+    // 겹치는 경우가 있다. 이 실제 보이는 높이를 그리드 레이아웃에도 전달한다.
+    document.documentElement.style.setProperty("--visible-viewport-height", `${visibleViewportHeight}px`);
     document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
     const keyboardOpen = keyboardInset > 120;
     document.body.classList.toggle("keyboard-open", keyboardOpen);
@@ -2342,6 +2347,7 @@
         input.focus({ preventScroll: true });
       }
     }, true);
+    input.addEventListener("focus", beginTypingSession);
     input.addEventListener("pointerdown", beginTypingSession);
     input.addEventListener("compositionstart", () => {
       state.isComposing = true;

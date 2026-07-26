@@ -2147,6 +2147,26 @@
     return window.matchMedia?.("(pointer: coarse)").matches === true;
   }
 
+  function suspendDesktopInput(input) {
+    if (usesPersistentVirtualKeyboard()) return false;
+
+    // 데스크톱 한글 IME는 input.value와 별도로 마지막 조합 음절을 보관한다.
+    // 다음 목표로 넘어가기 전에 입력 자체를 잠가 기존 조합 세션을 완전히
+    // 종료해야 마지막 음절이 다음 입력의 접두어로 되살아나지 않는다.
+    state.suppressBlurProcessing = true;
+    input.blur();
+    input.disabled = true;
+    state.isComposing = false;
+    cancelPendingInputProcessing();
+    return true;
+  }
+
+  function resumeDesktopInput(input) {
+    input.disabled = false;
+    state.suppressBlurProcessing = false;
+    if (state.typingSessionActive) input.focus({ preventScroll: true });
+  }
+
   function finishStartingComposition(input) {
     cancelPendingInputProcessing();
     const expectedTarget = state.targetStation;
@@ -2324,6 +2344,7 @@
   function moveTrainTo(destName) {
     if (state.awaitingStart && destName === state.currentStation) {
       const input = $("#input");
+      const desktopInputSuspended = suspendDesktopInput(input);
       clearTimeout(state.startHandoffTimer);
       state.startHandoffTimer = null;
       cancelPendingInputProcessing();
@@ -2336,13 +2357,14 @@
       $("#typingInstruction").textContent = typingInstruction();
       $("#inputStatus").textContent = travelMode().countdown;
 
-      // 데스크톱은 finishStartingComposition에서 IME를 실제 확정했으므로
-      // 즉시 다음 목표로 전환한다. 모바일에만 키보드 유지용 유예를 적용한다.
-      if (!usesPersistentVirtualKeyboard()) {
+      if (desktopInputSuspended) {
         state.staleCompositionChar = "";
         state.staleCompositionUntil = 0;
-        if (next) setTarget(next);
-        preserveTypingFocus(input);
+        state.startHandoffTimer = setTimeout(() => {
+          state.startHandoffTimer = null;
+          if (next) setTarget(next);
+          resumeDesktopInput(input);
+        }, 80);
         return;
       }
 
@@ -2364,9 +2386,11 @@
       advanceJourney();
       return;
     }
-    // 입력창을 비활성화하지 않는다. 모바일 가상 키보드는 disabled/blur에서 닫히므로,
-    // 이동 중 입력은 state.isMoving으로 무시하고 포커스는 다음 목적지까지 유지한다.
-    $("#input").value = "";
+    const input = $("#input");
+    const desktopInputSuspended = suspendDesktopInput(input);
+    // 모바일 가상 키보드는 disabled/blur에서 닫히므로 포커스를 유지한다.
+    // 데스크톱은 위에서 입력을 잠가 이전 한글 조합 세션을 완전히 종료한다.
+    input.value = "";
     renderTypingFeedback(stationLabel(destName), stationLabel(destName));
     $("#inputStatus").textContent = travelMode().moving;
     $("#inputWrapper").className = "input-wrapper is-moving";
@@ -2385,7 +2409,8 @@
       if (activeMode === "flight") window.FlightGlobe?.moveTo(destName);
       state.movedCount++;
       updateStats();
-      preserveTypingFocus();
+      if (desktopInputSuspended) resumeDesktopInput(input);
+      else preserveTypingFocus(input);
       advanceJourney();
     }, railPoints);
   }

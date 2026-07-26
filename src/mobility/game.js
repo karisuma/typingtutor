@@ -2180,8 +2180,6 @@
   let visualViewportFrame = null;
   function syncVisualViewport() {
     const viewport = window.visualViewport;
-    const visualHeight = Math.round(viewport?.height || window.innerHeight);
-    document.documentElement.style.setProperty("--app-visual-height", `${visualHeight}px`);
     const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
     document.body.classList.toggle("keyboard-open", keyboardOpen);
     if (visualViewportFrame) cancelAnimationFrame(visualViewportFrame);

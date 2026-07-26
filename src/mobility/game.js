@@ -2141,7 +2141,10 @@
   }
 
   function usesPersistentVirtualKeyboard() {
-    return window.matchMedia?.("(any-pointer: coarse)").matches === true;
+    // `any-pointer: coarse` also matches touch-enabled Windows laptops whose
+    // primary input is still a mouse/trackpad. Only the primary coarse pointer
+    // should use the mobile keyboard-preservation handoff.
+    return window.matchMedia?.("(pointer: coarse)").matches === true;
   }
 
   function finishStartingComposition(input) {

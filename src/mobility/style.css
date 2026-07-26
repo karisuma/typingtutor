@@ -1293,6 +1293,27 @@ body {
   body.typing-focus .jeju-study-card,
   body.keyboard-open .geo-study-card,
   body.keyboard-open .jeju-study-card { display: none; }
+
+  /*
+   * iOS Safari는 키보드를 화면 위에 겹쳐 표시한다. 정적 그리드의 마지막 행에
+   * 입력바를 두면 하단 절반이 키보드에 가려지므로, 실제 키보드가 열린 동안에는
+   * 입력바를 visualViewport가 알려 준 키보드 상단으로 고정한다.
+   */
+  body.keyboard-open #app {
+    grid-template-rows: 44px minmax(154px, 1fr) 0 0;
+  }
+
+  body.keyboard-open .hud { display: none !important; }
+
+  body.keyboard-open .input-bar {
+    position: fixed;
+    right: 0;
+    bottom: var(--keyboard-inset, 0px);
+    left: 0;
+    min-height: 78px;
+    z-index: 30;
+    box-shadow: 0 -10px 24px rgba(0, 51, 27, 0.18);
+  }
 }
 
 /* ===== Simplified start screen ===== */

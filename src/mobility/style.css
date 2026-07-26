@@ -17,7 +17,7 @@ body {
 #app {
   display: grid;
   grid-template-rows: 72px 1fr 76px 118px;
-  height: 100vh;
+  height: var(--app-visual-height, 100dvh);
   width: 100vw;
 }
 
@@ -1212,6 +1212,80 @@ body {
   .route-arrow { display: none; }
   .pace-field select { width: 100%; }
   .complete-actions { flex-direction: column-reverse; }
+}
+
+/* 모바일 입력 집중 보기: 가상 키보드가 올라오면 지도와 현재 목표에 공간을 우선 배정한다. */
+@media (max-width: 720px) {
+  body.typing-focus #app,
+  body.keyboard-open #app {
+    grid-template-rows: 48px minmax(118px, 1fr) 58px 82px;
+  }
+
+  body.typing-focus .topbar,
+  body.keyboard-open .topbar {
+    padding: 0 12px;
+  }
+
+  body.typing-focus .stats,
+  body.typing-focus .controls,
+  body.keyboard-open .stats,
+  body.keyboard-open .controls {
+    display: none !important;
+  }
+
+  body.typing-focus .brand-title,
+  body.keyboard-open .brand-title { font-size: 14px; }
+  body.typing-focus .brand-icon,
+  body.keyboard-open .brand-icon { width: 26px; height: 26px; font-size: 15px; }
+
+  body.typing-focus .hud,
+  body.keyboard-open .hud {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    min-height: 0;
+    padding: 3px 8px 4px;
+  }
+
+  body.typing-focus .step-previous,
+  body.typing-focus .step-after-next,
+  body.keyboard-open .step-previous,
+  body.keyboard-open .step-after-next { display: none; }
+
+  body.typing-focus .hud::before,
+  body.keyboard-open .hud::before { top: 29px; left: 11%; right: 11%; height: 6px; }
+
+  body.typing-focus .step-station,
+  body.keyboard-open .step-station { grid-template-rows: 16px 18px minmax(21px, auto); }
+  body.typing-focus .step-label,
+  body.keyboard-open .step-label { font-size: 8px; }
+  body.typing-focus .station-node,
+  body.keyboard-open .station-node { width: 12px; height: 12px; border-width: 3px; }
+  body.typing-focus .current-node,
+  body.keyboard-open .current-node { width: 18px; height: 18px; border-width: 5px; }
+  body.typing-focus .current-station,
+  body.keyboard-open .current-station { padding: 2px 4px 0; font-size: 17px; }
+  body.typing-focus .next-station,
+  body.keyboard-open .next-station { padding: 2px 3px 0; font-size: 12px; }
+  body.typing-focus .route-tag,
+  body.keyboard-open .route-tag { max-width: 74px; font-size: 7px; }
+
+  body.typing-focus .input-bar,
+  body.keyboard-open .input-bar { padding: 4px 8px 6px; }
+  body.typing-focus .input-wrapper,
+  body.keyboard-open .input-wrapper { gap: 3px; padding: 5px 8px 6px; border-width: 3px; }
+  body.typing-focus .input-heading,
+  body.keyboard-open .input-heading { min-height: 12px; }
+  body.typing-focus .target-label,
+  body.keyboard-open .target-label { font-size: 8px; }
+  body.typing-focus .typing-target-name,
+  body.keyboard-open .typing-target-name { font-size: 14px; }
+  body.typing-focus .unified-input,
+  body.keyboard-open .unified-input { height: 40px; }
+  body.typing-focus #input,
+  body.keyboard-open #input { font-size: 18px; }
+  body.typing-focus .geo-study-card,
+  body.typing-focus .jeju-study-card,
+  body.keyboard-open .geo-study-card,
+  body.keyboard-open .jeju-study-card { display: none; }
 }
 
 /* ===== Simplified start screen ===== */

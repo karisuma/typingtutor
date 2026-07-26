@@ -2180,7 +2180,12 @@
   let visualViewportFrame = null;
   function syncVisualViewport() {
     const viewport = window.visualViewport;
-    const keyboardOpen = Boolean(viewport && window.innerHeight - viewport.height > 120);
+    const keyboardInset = viewport
+      ? Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop))
+      : 0;
+    // 앱 전체는 축소하지 않고, iOS Safari 키보드가 덮는 높이만 입력바 위치에 쓴다.
+    document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
+    const keyboardOpen = keyboardInset > 120;
     document.body.classList.toggle("keyboard-open", keyboardOpen);
     if (visualViewportFrame) cancelAnimationFrame(visualViewportFrame);
     visualViewportFrame = requestAnimationFrame(() => {
